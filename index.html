@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Writing Vocabulary Builder</title>
+  <style>
+    :root {
+      --bg: #f6f7f4;
+      --panel: #ffffff;
+      --ink: #202322;
+      --muted: #66706a;
+      --line: #dfe5df;
+      --brand: #27645f;
+      --brand-2: #c4513b;
+      --soft: #e9f3ef;
+      --good: #177245;
+      --bad: #b83232;
+      --warn: #b36b12;
+      --shadow: 0 14px 34px rgba(30, 39, 36, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    .app {
+      width: min(100%, 520px);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .screen {
+      display: none;
+      min-height: calc(100vh - 32px);
+    }
+
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    h1, h2, h3, p {
+      margin: 0;
+    }
+
+    h1 {
+      font-size: clamp(30px, 9vw, 42px);
+      line-height: 1.05;
+      max-width: 10ch;
+    }
+
+    h2 {
+      font-size: 24px;
+      line-height: 1.18;
+    }
+
+    h3 {
+      font-size: 17px;
+      line-height: 1.25;
+    }
+
+    .subtitle, .muted {
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .hero {
+      display: grid;
+      gap: 16px;
+      padding: 26px 4px 10px;
+    }
+
+    .hero-badge {
+      width: fit-content;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--brand);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .btn {
+      min-height: 48px;
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--ink);
+      padding: 12px 14px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: white;
+    }
+
+    .btn.secondary {
+      background: #fbfbf8;
+    }
+
+    .btn.accent {
+      background: var(--brand-2);
+      border-color: var(--brand-2);
+      color: white;
+    }
+
+    .btn.ghost {
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .btn.option {
+      text-align: left;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      line-height: 1.35;
+    }
+
+    .btn.option.selected {
+      border-color: var(--brand);
+      background: var(--soft);
+    }
+
+    .btn.option.correct {
+      border-color: rgba(23, 114, 69, 0.4);
+      background: #e8f6ef;
+      color: var(--good);
+    }
+
+    .btn.option.wrong {
+      border-color: rgba(184, 50, 50, 0.38);
+      background: #fff0ed;
+      color: var(--bad);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: #eef1ed;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      flex: 0 0 auto;
+    }
+
+    .progress-wrap {
+      display: grid;
+      gap: 8px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .progress {
+      height: 9px;
+      background: #e3e8e1;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: var(--brand);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .question-card {
+      display: grid;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .question-title {
+      font-size: 21px;
+      line-height: 1.35;
+      font-weight: 800;
+    }
+
+    .type-chip {
+      width: fit-content;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: #f1ece7;
+      color: #7a4d24;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .options, .build-area {
+      display: grid;
+      gap: 10px;
+    }
+
+    .block-bank, .answer-bank {
+      min-height: 86px;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 9px;
+      padding: 12px;
+      border: 1px dashed #cdd6cf;
+      border-radius: 8px;
+      background: #fbfcfa;
+    }
+
+    .answer-bank {
+      background: var(--soft);
+      border-style: solid;
+    }
+
+    .word-block {
+      width: auto;
+      min-height: 40px;
+      border-radius: 8px;
+      padding: 9px 11px;
+      border: 1px solid #cfd7d2;
+      background: white;
+      color: var(--ink);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .feedback {
+      display: none;
+      padding: 13px;
+      border-radius: 8px;
+      line-height: 1.45;
+      font-size: 15px;
+    }
+
+    .feedback.show {
+      display: block;
+    }
+
+    .feedback.good {
+      background: #e8f6ef;
+      color: var(--good);
+      border: 1px solid rgba(23, 114, 69, 0.25);
+    }
+
+    .feedback.bad {
+      background: #fff0ed;
+      color: var(--bad);
+      border: 1px solid rgba(184, 50, 50, 0.25);
+    }
+
+    .actions {
+      display: grid;
+      gap: 10px;
+      margin-top: auto;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fbfbf8;
+    }
+
+    .stat strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 22px;
+    }
+
+    .list {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .list li {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      line-height: 1.45;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 9px;
+    }
+
+    .tag {
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: #eef1ed;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .tag.weak {
+      background: #fff3d8;
+      color: var(--warn);
+    }
+
+    .tag.main {
+      background: #ffe2dc;
+      color: var(--brand-2);
+    }
+
+    .empty {
+      padding: 24px 12px;
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .text-input {
+      min-width: 0;
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfbf8;
+      color: var(--ink);
+      padding: 11px 12px;
+      font-weight: 700;
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #b9c0bb;
+      flex: 0 0 auto;
+    }
+
+    .dot.on { background: var(--good); }
+    .dot.warn { background: var(--warn); }
+    .dot.off { background: var(--bad); }
+
+    @media (max-width: 360px) {
+      .app { padding: 12px; }
+      .grid, .stats-grid { grid-template-columns: 1fr; }
+      h1 { font-size: 29px; }
+      .question-title { font-size: 19px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="homeScreen" class="screen active">
+      <div class="hero">
+        <span class="hero-badge">FCE / IELTS Writing</span>
+        <div class="brand">
+          <h1>Writing Vocabulary Builder</h1>
+          <p class="subtitle">Learn words by topic, collocation, and sentence use.</p>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>10-Day Plan</h2>
+        <p class="muted" style="margin-top: 6px;">一题一屏，按话题和写作用法训练。</p>
+        <div id="dayButtons" class="grid" style="margin-top: 14px;"></div>
+      </div>
+      <div class="panel">
+        <h2>Cloud Sync</h2>
+        <p class="muted" style="margin-top: 6px;">输入同一个 User ID，可以在新设备或新浏览器读取之前的练习记录。</p>
+        <div class="field" style="margin-top: 14px;">
+          <label for="userIdInput">User ID</label>
+          <div class="input-row">
+            <input id="userIdInput" class="text-input" type="text" autocomplete="username" placeholder="例如 katy-student-01" />
+            <button class="btn primary" id="connectCloudBtn" style="width:auto;">连接</button>
+          </div>
+          <div class="status-line"><span id="cloudDot" class="dot warn"></span><span id="cloudStatus">Firebase 未配置，当前使用本地保存。</span></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn secondary" id="wrongReviewBtn">错题复习</button>
+        <button class="btn accent" id="totalTestBtn">总测试</button>
+        <button class="btn primary" id="reportsBtn">查看学习报告</button>
+      </div>
+    </section>
+
+    <section id="quizScreen" class="screen">
+      <div class="topbar">
+        <button class="btn ghost" id="exitQuizBtn" style="width:auto; min-height:40px;">Home</button>
+        <strong id="quizTitle">Day 1</strong>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="progressText">1/30</span>
+          <span id="timerText">00:00</span>
+        </div>
+        <div class="progress"><span id="progressBar"></span></div>
+      </div>
+      <div class="panel question-card">
+        <span class="type-chip" id="typeChip">Topic</span>
+        <h2 class="question-title" id="questionText"></h2>
+        <div id="optionsBox" class="options"></div>
+        <div id="buildBox" class="build-area" style="display:none;">
+          <h3>Your sentence</h3>
+          <div id="selectedBlocks" class="answer-bank"></div>
+          <h3>Blocks</h3>
+          <div id="availableBlocks" class="block-bank"></div>
+        </div>
+        <div id="feedbackBox" class="feedback"></div>
+        <div class="actions">
+          <button class="btn primary" id="submitBtn">Submit</button>
+          <button class="btn primary" id="nextBtn" style="display:none;">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultScreen" class="screen">
+      <div class="panel">
+        <h2 id="resultTitle">Result</h2>
+        <div class="stats-grid" style="margin-top:14px;">
+          <div class="stat"><span>Accuracy</span><strong id="resultAccuracy">0%</strong></div>
+          <div class="stat"><span>Correct</span><strong id="resultCorrect">0/0</strong></div>
+          <div class="stat"><span>Wrong</span><strong id="resultWrong">0</strong></div>
+          <div class="stat"><span>Time</span><strong id="resultTime">00:00</strong></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn accent" id="reviewWrongFromResultBtn">重新练习错题</button>
+        <button class="btn primary" id="showReportBtn">查看 Day Report</button>
+        <button class="btn secondary" id="homeFromResultBtn">返回首页</button>
+      </div>
+    </section>
+
+    <section id="reportScreen" class="screen">
+      <div class="topbar">
+        <button class="btn ghost" id="reportBackBtn" style="width:auto; min-height:40px;">Back</button>
+        <strong id="reportHeader">Day Report</strong>
+      </div>
+      <div id="reportContent"></div>
+    </section>
+
+    <section id="reportsListScreen" class="screen">
+      <div class="topbar">
+        <button class="btn ghost" id="reportsBackBtn" style="width:auto; min-height:40px;">Home</button>
+        <strong>Learning Reports</strong>
+      </div>
+      <div id="reportsList" class="options"></div>
+    </section>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCGhjzq8moQUbZe7Oq2xcg6gy-HibNTuqs",
+      authDomain: "vocabfce.firebaseapp.com",
+      projectId: "vocabfce",
+      storageBucket: "vocabfce.firebasestorage.app",
+      messagingSenderId: "350181412888",
+      appId: "1:350181412888:web:39ce9f7ad9d904d85b736d"
+    };
+
+    const vocab = [
+      {
+        word: "urbanization",
+        meaning: "城市化",
+        category: "社会",
+        day: 1,
+        collocation: {
+          question: "Which verb best matches \"urbanization\"?",
+          options: ["undergo urbanization", "achieve urbanization", "make urbanization", "complete urbanization"],
+          answer: "undergo urbanization",
+          explanation: "\"Undergo urbanization\" is formal and natural when describing a city or country experiencing this process."
+        },
+        sentence: {
+          question: "Which sentence sounds the most natural?",
+          options: ["Rapid urbanization has led to serious traffic congestion.", "Rapid urbanization made traffic congestion happen.", "Rapid urbanization created many cars on roads.", "Rapid urbanization has grown traffic problems."],
+          answer: "Rapid urbanization has led to serious traffic congestion.",
+          explanation: "\"Has led to\" is a natural cause-effect structure in academic writing."
+        },
+        build: {
+          prompt: "城市化可能会导致交通拥堵。",
+          correctBlocks: ["Urbanization", "can lead to", "traffic congestion", "in large cities"],
+          answer: "Urbanization can lead to traffic congestion in large cities."
+        }
+      },
+      {
+        word: "traffic congestion",
+        meaning: "交通拥挤",
+        category: "社会",
+        day: 1,
+        collocation: {
+          question: "Which verb best matches \"traffic congestion\"?",
+          options: ["ease traffic congestion", "control traffic congestion", "solve traffic congestion", "manage traffic congestion"],
+          answer: "ease traffic congestion",
+          explanation: "\"Ease traffic congestion\" is the most natural academic collocation. Traffic problems are usually reduced or eased, not completely solved."
+        },
+        sentence: {
+          question: "Which sentence is best for academic writing?",
+          options: ["Public transport can help ease traffic congestion.", "Public transport can delete traffic congestion.", "Public transport makes traffic not crowded.", "Public transport fixes roads in cities."],
+          answer: "Public transport can help ease traffic congestion.",
+          explanation: "\"Help ease\" is precise and moderate, which suits exam writing."
+        },
+        build: {
+          prompt: "公共交通可以帮助缓解交通拥堵。",
+          correctBlocks: ["Public transport", "can help ease", "traffic congestion", "in cities"],
+          answer: "Public transport can help ease traffic congestion in cities."
+        }
+      },
+      {
+        word: "cultural diversity",
+        meaning: "文化多元化",
+        category: "文化",
+        day: 1,
+        collocation: {
+          question: "Which phrase is the most natural?",
+          options: ["promote cultural diversity", "improve cultural diversity", "increase cultural diversity", "create cultural diversity"],
+          answer: "promote cultural diversity",
+          explanation: "\"Promote cultural diversity\" is a common formal expression in writing."
+        },
+        sentence: {
+          question: "Which sentence sounds most natural?",
+          options: ["Schools should promote cultural diversity.", "Schools should make cultural diversity better.", "Schools should do cultural diversity.", "Schools should grow cultural diversity strongly."],
+          answer: "Schools should promote cultural diversity.",
+          explanation: "\"Promote\" is the clearest verb for supporting a social or cultural value."
+        },
+        build: {
+          prompt: "学校应该促进文化多元化。",
+          correctBlocks: ["Schools", "should promote", "cultural diversity", "among students"],
+          answer: "Schools should promote cultural diversity among students."
+        }
+      },
+      {
+        word: "cultural heritage",
+        meaning: "文化遗产",
+        category: "文化",
+        day: 1,
+        collocation: {
+          question: "Which verb best matches \"cultural heritage\"?",
+          options: ["preserve cultural heritage", "hold cultural heritage", "save cultural heritage quickly", "keep cultural heritage good"],
+          answer: "preserve cultural heritage",
+          explanation: "\"Preserve cultural heritage\" is formal and widely used in culture topics."
+        },
+        sentence: {
+          question: "Which sentence is the best?",
+          options: ["Governments should preserve cultural heritage.", "Governments should keep old things nice.", "Governments should let cultural heritage stay.", "Governments should maintain culture stuffs."],
+          answer: "Governments should preserve cultural heritage.",
+          explanation: "\"Preserve\" gives the sentence a formal academic tone."
+        },
+        build: {
+          prompt: "政府应该保护文化遗产。",
+          correctBlocks: ["Governments", "should preserve", "cultural heritage", "for future generations"],
+          answer: "Governments should preserve cultural heritage for future generations."
+        }
+      },
+      {
+        word: "distance learning",
+        meaning: "远程教育",
+        category: "教育",
+        day: 2,
+        collocation: {
+          question: "Which phrase is most natural?",
+          options: ["provide distance learning", "give distance learning", "make distance learning", "open distance learning"],
+          answer: "provide distance learning",
+          explanation: "\"Provide distance learning\" is natural when describing what schools or platforms offer."
+        },
+        sentence: {
+          question: "Which sentence is best?",
+          options: ["Distance learning gives students greater flexibility.", "Distance learning makes students more free time.", "Distance learning lets study happen far.", "Distance learning creates flexible students."],
+          answer: "Distance learning gives students greater flexibility.",
+          explanation: "\"Greater flexibility\" is a strong academic noun phrase."
+        },
+        build: {
+          prompt: "远程教育给学生更大的灵活性。",
+          correctBlocks: ["Distance learning", "gives students", "greater flexibility", "in their studies"],
+          answer: "Distance learning gives students greater flexibility in their studies."
+        }
+      },
+      {
+        word: "critical thinking",
+        meaning: "批判性思维",
+        category: "教育",
+        day: 2,
+        collocation: {
+          question: "Which verb best matches \"critical thinking\"?",
+          options: ["develop critical thinking", "grow critical thinking", "build critical thinking up", "make critical thinking"],
+          answer: "develop critical thinking",
+          explanation: "\"Develop critical thinking\" is the standard education collocation."
+        },
+        sentence: {
+          question: "Which sentence sounds most natural?",
+          options: ["Education should develop students' critical thinking.", "Education should make students think critical.", "Education should create critical thinking to students.", "Education should give students critical brains."],
+          answer: "Education should develop students' critical thinking.",
+          explanation: "\"Develop students' critical thinking\" is accurate and formal."
+        },
+        build: {
+          prompt: "教育应该培养学生的批判性思维。",
+          correctBlocks: ["Education", "should develop", "students' critical thinking", "skills"],
+          answer: "Education should develop students' critical thinking skills."
+        }
+      },
+      {
+        word: "news censorship",
+        meaning: "新闻审查",
+        category: "媒体",
+        day: 2,
+        collocation: {
+          question: "Which phrase best matches \"news censorship\"?",
+          options: ["impose news censorship", "invent news censorship", "make news censorship", "grow news censorship"],
+          answer: "impose news censorship",
+          explanation: "\"Impose censorship\" is a common formal collocation."
+        },
+        sentence: {
+          question: "Which sentence is best?",
+          options: ["News censorship may limit freedom of expression.", "News censorship may stop people mouths.", "News censorship can make news less.", "News censorship does expression bad."],
+          answer: "News censorship may limit freedom of expression.",
+          explanation: "\"Limit freedom of expression\" is precise and appropriate for media topics."
+        },
+        build: {
+          prompt: "新闻审查可能限制表达自由。",
+          correctBlocks: ["News censorship", "may limit", "freedom of expression", "in society"],
+          answer: "News censorship may limit freedom of expression in society."
+        }
+      },
+      {
+        word: "mass media",
+        meaning: "大众媒体",
+        category: "媒体",
+        day: 2,
+        collocation: {
+          question: "Which verb best matches \"public opinion\"?",
+          options: ["shape public opinion", "build public opinion", "push public opinion", "produce public opinion"],
+          answer: "shape public opinion",
+          explanation: "\"Shape public opinion\" is a natural media-topic collocation."
+        },
+        sentence: {
+          question: "Which sentence sounds most natural?",
+          options: ["The mass media can shape public opinion.", "The mass media can make opinions into shapes.", "The mass media can build what people think.", "The mass media can push people opinion."],
+          answer: "The mass media can shape public opinion.",
+          explanation: "\"Shape public opinion\" clearly describes media influence."
+        },
+        build: {
+          prompt: "大众媒体能够影响公众舆论。",
+          correctBlocks: ["The mass media", "can shape", "public opinion", "on social issues"],
+          answer: "The mass media can shape public opinion on social issues."
+        }
+      },
+      {
+        word: "artificial intelligence",
+        meaning: "人工智能",
+        category: "科技",
+        day: 3,
+        collocation: {
+          question: "Which phrase is most natural?",
+          options: ["apply artificial intelligence", "do artificial intelligence", "make artificial intelligence everywhere", "use artificial intelligence hardly"],
+          answer: "apply artificial intelligence",
+          explanation: "\"Apply artificial intelligence\" is formal when discussing technology in real contexts."
+        },
+        sentence: {
+          question: "Which sentence is best?",
+          options: ["Artificial intelligence can improve workplace efficiency.", "Artificial intelligence can make work fastly.", "Artificial intelligence can do people's jobs good.", "Artificial intelligence lets efficiency become big."],
+          answer: "Artificial intelligence can improve workplace efficiency.",
+          explanation: "\"Improve workplace efficiency\" is a natural academic expression."
+        },
+        build: {
+          prompt: "人工智能可以提高工作效率。",
+          correctBlocks: ["Artificial intelligence", "can improve", "workplace efficiency", "in many industries"],
+          answer: "Artificial intelligence can improve workplace efficiency in many industries."
+        }
+      },
+      {
+        word: "data privacy",
+        meaning: "数据隐私",
+        category: "科技",
+        day: 3,
+        collocation: {
+          question: "Which verb best matches \"data privacy\"?",
+          options: ["protect data privacy", "defend data privacy strongly", "hide data privacy", "cover data privacy"],
+          answer: "protect data privacy",
+          explanation: "\"Protect data privacy\" is the clearest and most common expression."
+        },
+        sentence: {
+          question: "Which sentence sounds most natural?",
+          options: ["Companies must protect users' data privacy.", "Companies must cover users' data privacy.", "Companies must make privacy not seen.", "Companies must keep data privacy inside."],
+          answer: "Companies must protect users' data privacy.",
+          explanation: "\"Protect users' data privacy\" is formal and accurate."
+        },
+        build: {
+          prompt: "公司必须保护用户的数据隐私。",
+          correctBlocks: ["Companies", "must protect", "users' data privacy", "online"],
+          answer: "Companies must protect users' data privacy online."
+        }
+      },
+      {
+        word: "juvenile delinquency",
+        meaning: "青少年犯罪",
+        category: "犯罪",
+        day: 3,
+        collocation: {
+          question: "Which phrase is most natural?",
+          options: ["reduce juvenile delinquency", "delete juvenile delinquency", "repair juvenile delinquency", "control young crimes"],
+          answer: "reduce juvenile delinquency",
+          explanation: "\"Reduce juvenile delinquency\" is formal and realistic."
+        },
+        sentence: {
+          question: "Which sentence is best?",
+          options: ["Community programs may reduce juvenile delinquency.", "Community programs may delete young crimes.", "Community programs may make teenagers no crime.", "Community programs may repair bad youth."],
+          answer: "Community programs may reduce juvenile delinquency.",
+          explanation: "\"May reduce\" is a careful academic claim."
+        },
+        build: {
+          prompt: "社区项目可能减少青少年犯罪。",
+          correctBlocks: ["Community programs", "may reduce", "juvenile delinquency", "among teenagers"],
+          answer: "Community programs may reduce juvenile delinquency among teenagers."
+        }
+      },
+      {
+        word: "crime prevention",
+        meaning: "犯罪预防",
+        category: "犯罪",
+        day: 3,
+        collocation: {
+          question: "Which adjective best matches \"crime prevention\"?",
+          options: ["effective crime prevention", "useful crime prevention", "good crime prevention", "strong crime prevention"],
+          answer: "effective crime prevention",
+          explanation: "\"Effective crime prevention\" is the most natural formal phrase."
+        },
+        sentence: {
+          question: "Which sentence sounds most natural?",
+          options: ["Education plays an important role in crime prevention.", "Education does a role in stopping crime.", "Education is useful for no crime.", "Education makes crime prevention become better."],
+          answer: "Education plays an important role in crime prevention.",
+          explanation: "\"Plays an important role in\" is a common writing pattern."
+        },
+        build: {
+          prompt: "教育在犯罪预防中起重要作用。",
+          correctBlocks: ["Education", "plays an important role", "in crime prevention", "within communities"],
+          answer: "Education plays an important role in crime prevention within communities."
+        }
+      },
+      {
+        word: "global cooperation",
+        meaning: "全球合作",
+        category: "国际",
+        day: 4,
+        collocation: {
+          question: "Which phrase is most natural?",
+          options: ["strengthen global cooperation", "make global cooperation stronger", "do global cooperation", "grow global cooperation"],
+          answer: "strengthen global cooperation",
+          explanation: "\"Strengthen global cooperation\" is concise and formal."
+        },
+        sentence: {
+          question: "Which sentence is best?",
+          options: ["Global cooperation is essential for addressing climate change.", "Global cooperation is needed to do climate.", "Global cooperation makes climate change solved.", "Global cooperation is important for global things."],
+          answer: "Global cooperation is essential for addressing climate change.",
+          explanation: "\"Is essential for addressing\" is a strong academic structure."
+        },
+        build: {
+          prompt: "全球合作对于应对气候变化至关重要。",
+          correctBlocks: ["Global cooperation", "is essential for", "addressing climate change", "effectively"],
+          answer: "Global cooperation is essential for addressing climate change effectively."
+        }
+      },
+      {
+        word: "international aid",
+        meaning: "国际援助",
+        category: "国际",
+        day: 4,
+        collocation: {
+          question: "Which verb best matches \"international aid\"?",
+          options: ["provide international aid", "give international aid things", "make international aid", "open international aid"],
+          answer: "provide international aid",
+          explanation: "\"Provide international aid\" is the most natural formal expression."
+        },
+        sentence: {
+          question: "Which sentence sounds most natural?",
+          options: ["Wealthy countries should provide international aid.", "Rich countries should give help things internationally.", "Wealthy countries should make aid outside.", "Rich countries should do international helping."],
+          answer: "Wealthy countries should provide international aid.",
+          explanation: "\"Provide international aid\" is clear and suitable for essays."
+        },
+        build: {
+          prompt: "富裕国家应该提供国际援助。",
+          correctBlocks: ["Wealthy countries", "should provide", "international aid", "to poorer nations"],
+          answer: "Wealthy countries should provide international aid to poorer nations."
+        }
+      },
+      {
+        word: "sustainable development",
+        meaning: "可持续发展",
+        category: "环境",
+        day: 4,
+        collocation: {
+          question: "Which verb best matches \"sustainable development\"?",
+          options: ["promote sustainable development", "increase sustainable development", "make sustainable development", "do sustainable development"],
+          answer: "promote sustainable development",
+          explanation: "\"Promote sustainable development\" is a standard environment-topic expression."
+        },
+        sentence: {
+          question: "Which sentence is best?",
+          options: ["Governments should promote sustainable development.", "Governments should make development sustainable happen.", "Governments should do sustainable development more.", "Governments should increase sustainable development big."],
+          answer: "Governments should promote sustainable development.",
+          explanation: "\"Promote sustainable development\" is concise, formal, and natural."
+        },
+        build: {
+          prompt: "政府应该促进可持续发展。",
+          correctBlocks: ["Governments", "should promote", "sustainable development", "through green policies"],
+          answer: "Governments should promote sustainable development through green policies."
+        }
+      },
+      {
+        word: "environmental pollution",
+        meaning: "环境污染",
+        category: "环境",
+        day: 4,
+        collocation: {
+          question: "Which adjective best matches \"environmental pollution\"?",
+          options: ["severe environmental pollution", "large environmental pollution", "big environmental pollution", "strong environmental pollution"],
+          answer: "severe environmental pollution",
+          explanation: "\"Severe environmental pollution\" is formal and natural in academic writing."
+        },
+        sentence: {
+          question: "Which sentence sounds most natural?",
+          options: ["Industrial growth may cause severe environmental pollution.", "Industrial growth may make big environmental pollution.", "Industrial growth may grow pollution strongly.", "Industrial growth may produce bad environment."],
+          answer: "Industrial growth may cause severe environmental pollution.",
+          explanation: "\"Cause severe environmental pollution\" is a precise cause-effect phrase."
+        },
+        build: {
+          prompt: "工业增长可能造成严重的环境污染。",
+          correctBlocks: ["Industrial growth", "may cause", "severe environmental pollution", "in urban areas"],
+          answer: "Industrial growth may cause severe environmental pollution in urban areas."
+        }
+      },
+      {
+        word: "income inequality",
+        meaning: "收入不平等",
+        category: "社会",
+        day: 5,
+        collocation: {
+          question: "Which verb best matches \"income inequality\"?",
+          options: ["reduce income inequality", "fix income inequality totally", "delete income inequality", "clean income inequality"],
+          answer: "reduce income inequality",
+          explanation: "\"Reduce income inequality\" is formal and realistic."
+        },
+        sentence: {
+          question: "Which sentence is best?",
+          options: ["Tax reform can help reduce income inequality.", "Tax reform can delete income inequality.", "Tax reform makes income fair complete.", "Tax reform cleans social money gap."],
+          answer: "Tax reform can help reduce income inequality.",
+          explanation: "\"Can help reduce\" is careful and natural."
+        },
+        build: {
+          prompt: "税收改革可以帮助减少收入不平等。",
+          correctBlocks: ["Tax reform", "can help reduce", "income inequality", "in society"],
+          answer: "Tax reform can help reduce income inequality in society."
+        }
+      },
+      {
+        word: "academic performance",
+        meaning: "学业表现",
+        category: "教育",
+        day: 5,
+        collocation: {
+          question: "Which verb best matches \"academic performance\"?",
+          options: ["improve academic performance", "grow academic performance", "make academic performance", "lift academic performance up"],
+          answer: "improve academic performance",
+          explanation: "\"Improve academic performance\" is the standard education collocation."
+        },
+        sentence: {
+          question: "Which sentence sounds most natural?",
+          options: ["Regular feedback can improve academic performance.", "Regular feedback can grow academic performance.", "Regular feedback makes grades become good.", "Regular feedback can do better study."],
+          answer: "Regular feedback can improve academic performance.",
+          explanation: "\"Improve academic performance\" is formal and precise."
+        },
+        build: {
+          prompt: "定期反馈可以提高学业表现。",
+          correctBlocks: ["Regular feedback", "can improve", "academic performance", "over time"],
+          answer: "Regular feedback can improve academic performance over time."
+        }
+      },
+      {
+        word: "renewable energy",
+        meaning: "可再生能源",
+        category: "环境",
+        day: 5,
+        collocation: {
+          question: "Which verb best matches \"renewable energy\"?",
+          options: ["invest in renewable energy", "pay renewable energy", "buy renewable energy development", "make renewable energy bigger"],
+          answer: "invest in renewable energy",
+          explanation: "\"Invest in renewable energy\" is a natural policy and environment collocation."
+        },
+        sentence: {
+          question: "Which sentence is best?",
+          options: ["Countries should invest in renewable energy.", "Countries should pay renewable energy more.", "Countries should do new energy strongly.", "Countries should make renewable energy big."],
+          answer: "Countries should invest in renewable energy.",
+          explanation: "\"Invest in\" is the correct verb for funding energy development."
+        },
+        build: {
+          prompt: "国家应该投资可再生能源。",
+          correctBlocks: ["Countries", "should invest in", "renewable energy", "to reduce emissions"],
+          answer: "Countries should invest in renewable energy to reduce emissions."
+        }
+      },
+      {
+        word: "digital divide",
+        meaning: "数字鸿沟",
+        category: "科技",
+        day: 7,
+        collocation: {
+          question: "Which verb best matches \"the digital divide\"?",
+          options: ["bridge the digital divide", "cross the digital divide", "repair the digital divide", "delete the digital divide"],
+          answer: "bridge the digital divide",
+          explanation: "\"Bridge the digital divide\" is the standard expression."
+        },
+        sentence: {
+          question: "Which sentence sounds most natural?",
+          options: ["Affordable internet access can bridge the digital divide.", "Affordable internet access can repair the digital divide.", "Affordable internet access can make digital gap gone.", "Affordable internet access can cross technology differences."],
+          answer: "Affordable internet access can bridge the digital divide.",
+          explanation: "\"Bridge the digital divide\" is idiomatic and formal."
+        },
+        build: {
+          prompt: "廉价的互联网接入可以弥合数字鸿沟。",
+          correctBlocks: ["Affordable internet access", "can bridge", "the digital divide", "between communities"],
+          answer: "Affordable internet access can bridge the digital divide between communities."
+        }
+      }
+    ];
+
+    const categories = ["社会", "文化", "教育", "媒体", "科技", "犯罪", "国际", "环境"];
+    const typeLabels = {
+      Topic: "Topic 分类题",
+      Meaning: "Meaning 中英匹配题",
+      Collocation: "Collocation 搭配题",
+      Sentence: "Sentence 句子选择题",
+      Build: "Build 句子搭建题"
+    };
+    const dayPlans = {
+      1: { title: "Day 1", cats: ["社会", "文化"], types: ["Topic", "Meaning"] },
+      2: { title: "Day 2", cats: ["教育", "媒体"], types: ["Topic", "Meaning"] },
+      3: { title: "Day 3", cats: ["科技", "犯罪"], types: ["Topic", "Meaning"] },
+      4: { title: "Day 4", cats: ["国际", "环境"], types: ["Topic", "Meaning"] },
+      5: { title: "Day 5", cats: ["社会", "教育", "环境"], types: ["Collocation", "Collocation", "Sentence", "Build"] },
+      6: { title: "Day 6", cats: ["文化", "国际", "媒体"], types: ["Collocation", "Collocation", "Sentence", "Build"] },
+      7: { title: "Day 7", cats: ["科技", "犯罪", "社会"], types: ["Sentence", "Sentence", "Collocation", "Build"] },
+      8: { title: "Day 8", cats: categories, types: ["Meaning", "Topic", "Collocation", "Sentence", "Build"] },
+      9: { title: "Day 9", cats: categories, types: ["Collocation", "Sentence", "Build"] },
+      10: { title: "Day 10", cats: categories, types: ["Topic", "Meaning", "Collocation", "Sentence", "Build"] }
+    };
+
+    let state = {
+      mode: "home",
+      day: null,
+      questions: [],
+      currentIndex: 0,
+      selectedOption: null,
+      selectedBlocks: [],
+      availableBlocks: [],
+      answered: false,
+      correct: 0,
+      wrongItems: [],
+      answers: [],
+      startTime: 0,
+      timerId: null,
+      lastReportKey: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const cloudState = {
+      db: null,
+      userId: localStorage.getItem("vocabBuilderUserId") || "",
+      ready: false,
+      syncing: false,
+      suppressUpload: false
+    };
+
+    function hasFirebaseConfig() {
+      return firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("PASTE_YOUR");
+    }
+
+    function setCloudStatus(message, tone = "warn") {
+      const dot = $("cloudDot");
+      const status = $("cloudStatus");
+      if (!dot || !status) return;
+      dot.className = `dot ${tone}`;
+      status.textContent = message;
+    }
+
+    function sanitizeUserId(value) {
+      return value.trim().replace(/[^\w\-@.]/g, "-").slice(0, 80);
+    }
+
+    function getCloudPayload() {
+      return {
+        dailyReports: getDailyReports(),
+        wrongQuestions: getWrongQuestions(),
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function mergeWrongQuestions(localItems, remoteItems) {
+      const merged = new Map();
+      [...(remoteItems || []), ...(localItems || [])].forEach((item) => {
+        if (!item || !item.word) return;
+        const key = `${item.word}-${item.type || item.questionType || "Meaning"}`;
+        const previous = merged.get(key);
+        merged.set(key, {
+          ...previous,
+          ...item,
+          correctStreak: Math.max(previous?.correctStreak || 0, item.correctStreak || 0)
+        });
+      });
+      return [...merged.values()];
+    }
+
+    function mergeCloudData(remoteData) {
+      if (!remoteData) return;
+      cloudState.suppressUpload = true;
+      const mergedReports = {
+        ...getDailyReports(),
+        ...(remoteData.dailyReports || {})
+      };
+      const mergedWrong = mergeWrongQuestions(getWrongQuestions(), remoteData.wrongQuestions || []);
+      localStorage.setItem("dailyReports", JSON.stringify(mergedReports));
+      localStorage.setItem("wrongQuestions", JSON.stringify(mergedWrong));
+      cloudState.suppressUpload = false;
+    }
+
+    async function uploadCloudData() {
+      if (!cloudState.ready || !cloudState.userId || cloudState.suppressUpload) return;
+      try {
+        await cloudState.db.collection("vocabBuilderUsers").doc(cloudState.userId).set(getCloudPayload(), { merge: true });
+        setCloudStatus(`已同步到云端：${cloudState.userId}`, "on");
+      } catch (error) {
+        console.error("Firebase upload failed:", error);
+        setCloudStatus("云端保存失败，请检查 Firebase 设置或网络。", "off");
+      }
+    }
+
+    async function connectCloudSync() {
+      const inputId = sanitizeUserId($("userIdInput").value);
+      if (!inputId) {
+        setCloudStatus("请先输入 User ID。", "warn");
+        return;
+      }
+      localStorage.setItem("vocabBuilderUserId", inputId);
+      cloudState.userId = inputId;
+
+      if (!hasFirebaseConfig()) {
+        setCloudStatus("Firebase 未配置，已保存 User ID，当前仍使用本地记录。", "warn");
+        return;
+      }
+      if (!window.firebase?.firestore) {
+        setCloudStatus("Firebase SDK 未加载成功，请检查网络。", "off");
+        return;
+      }
+
+      try {
+        setCloudStatus("正在连接 Firebase...", "warn");
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        cloudState.db = firebase.firestore();
+        cloudState.ready = true;
+        const doc = await cloudState.db.collection("vocabBuilderUsers").doc(cloudState.userId).get();
+        if (doc.exists) mergeCloudData(doc.data());
+        await uploadCloudData();
+      } catch (error) {
+        console.error("Firebase connection failed:", error);
+        setCloudStatus("Firebase 连接失败，请检查配置和 Firestore 规则。", "off");
+      }
+    }
+
+    function initCloudSync() {
+      $("userIdInput").value = cloudState.userId;
+      if (!hasFirebaseConfig()) {
+        setCloudStatus("Firebase 未配置，当前使用本地保存。", "warn");
+        return;
+      }
+      setCloudStatus(cloudState.userId ? "可连接云端记录。" : "请输入 User ID 后连接云端。", "warn");
+      if (cloudState.userId) connectCloudSync();
+    }
+
+    function shuffleArray(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function shuffleBlocks(blocks) {
+      let shuffled = shuffleArray(blocks);
+      let attempts = 0;
+
+      while (shuffled.join(" ") === blocks.join(" ") && attempts < 10) {
+        shuffled = shuffleArray(blocks);
+        attempts++;
+      }
+
+      if (shuffled.join(" ") === blocks.join(" ") && shuffled.length > 1) {
+        [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+      }
+
+      return shuffled;
+    }
+
+    function showScreen(screenId) {
+      document.querySelectorAll(".screen").forEach((screen) => screen.classList.remove("active"));
+      $(screenId).classList.add("active");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function getWrongQuestions() {
+      return JSON.parse(localStorage.getItem("wrongQuestions") || "[]");
+    }
+
+    function saveWrongQuestions(items) {
+      localStorage.setItem("wrongQuestions", JSON.stringify(items));
+      uploadCloudData();
+    }
+
+    function getDailyReports() {
+      return JSON.parse(localStorage.getItem("dailyReports") || "{}");
+    }
+
+    function saveDailyReports(reports) {
+      localStorage.setItem("dailyReports", JSON.stringify(reports));
+      uploadCloudData();
+    }
+
+    function formatTime(ms) {
+      const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+      const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const seconds = String(totalSeconds % 60).padStart(2, "0");
+      return `${minutes}:${seconds}`;
+    }
+
+    function startTimer() {
+      clearInterval(state.timerId);
+      state.startTime = Date.now();
+      $("timerText").textContent = "00:00";
+      state.timerId = setInterval(() => {
+        $("timerText").textContent = formatTime(Date.now() - state.startTime);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(state.timerId);
+      state.timerId = null;
+      return formatTime(Date.now() - state.startTime);
+    }
+
+    function pickDistractors(correct, pool, count = 3) {
+      return shuffleArray(pool.filter((item) => item !== correct)).slice(0, count);
+    }
+
+    function makeTopicQuestion(item) {
+      const options = [item.category, ...pickDistractors(item.category, categories)];
+      return {
+        id: `topic-${item.word}-${Math.random()}`,
+        type: "Topic",
+        category: item.category,
+        word: item.word,
+        meaning: item.meaning,
+        prompt: `Which topic does "${item.word}" belong to?`,
+        options,
+        answer: item.category,
+        explanation: `"${item.word}" means ${item.meaning}. It is commonly used in the topic of ${item.category}.`
+      };
+    }
+
+    function makeMeaningQuestion(item, reverse = false) {
+      if (reverse) {
+        const options = [item.word, ...pickDistractors(item.word, vocab.map((v) => v.word))];
+        return {
+          id: `meaning-reverse-${item.word}-${Math.random()}`,
+          type: "Meaning",
+          category: item.category,
+          word: item.word,
+          meaning: item.meaning,
+          prompt: `"${item.meaning}" in English is:`,
+          options,
+          answer: item.word,
+          explanation: `"${item.meaning}" is "${item.word}" in English.`
+        };
+      }
+      const options = [item.meaning, ...pickDistractors(item.meaning, vocab.map((v) => v.meaning))];
+      return {
+        id: `meaning-${item.word}-${Math.random()}`,
+        type: "Meaning",
+        category: item.category,
+        word: item.word,
+        meaning: item.meaning,
+        prompt: `What does "${item.word}" mean?`,
+        options,
+        answer: item.meaning,
+        explanation: `"${item.word}" means ${item.meaning}.`
+      };
+    }
+
+    function makeCollocationQuestion(item) {
+      return {
+        id: `collocation-${item.word}-${Math.random()}`,
+        type: "Collocation",
+        category: item.category,
+        word: item.word,
+        meaning: item.meaning,
+        prompt: item.collocation.question,
+        options: item.collocation.options,
+        answer: item.collocation.answer,
+        explanation: item.collocation.explanation
+      };
+    }
+
+    function makeSentenceQuestion(item) {
+      return {
+        id: `sentence-${item.word}-${Math.random()}`,
+        type: "Sentence",
+        category: item.category,
+        word: item.word,
+        meaning: item.meaning,
+        prompt: item.sentence.question,
+        options: item.sentence.options,
+        answer: item.sentence.answer,
+        explanation: item.sentence.explanation
+      };
+    }
+
+    function makeBuildQuestion(item) {
+      return {
+        id: `build-${item.word}-${Math.random()}`,
+        type: "Build",
+        category: item.category,
+        word: item.word,
+        meaning: item.meaning,
+        prompt: `Build a sentence meaning: ${item.build.prompt}`,
+        build: {
+          prompt: item.build.prompt,
+          correctBlocks: item.build.correctBlocks,
+          answer: item.build.answer
+        },
+        answer: item.build.answer,
+        explanation: `This sentence uses a useful writing pattern: ${item.build.answer}`
+      };
+    }
+
+    function makeQuestion(item, type) {
+      if (type === "Topic") return makeTopicQuestion(item);
+      if (type === "Meaning") return makeMeaningQuestion(item);
+      if (type === "Collocation") return makeCollocationQuestion(item);
+      if (type === "Sentence") return makeSentenceQuestion(item);
+      return makeBuildQuestion(item);
+    }
+
+    function generateDayQuestions(day) {
+      const plan = dayPlans[day];
+      let pool = vocab.filter((item) => plan.cats.includes(item.category));
+      if (day === 10) pool = vocab.slice();
+      if (day === 9) {
+        const wrong = getWrongQuestions();
+        const wrongWords = wrong.map((q) => q.word);
+        const wrongItems = vocab.filter((item) => wrongWords.includes(item.word));
+        pool = [...wrongItems, ...vocab.filter((item) => plan.cats.includes(item.category))];
+      }
+      pool = [...new Map(pool.map((item) => [item.word, item])).values()];
+      if (!pool.length) pool = vocab.slice();
+
+      if (day <= 4) {
+        return shuffleArray(pool.flatMap((item) => plan.types.map((type) => makeQuestion(item, type))));
+      }
+
+      const questions = [];
+      const usedBasicQuestions = new Set();
+      const targetCount = 30;
+
+      function addQuestion(item, type, index) {
+        if (type === "Topic" || type === "Meaning") {
+          const key = `${item.word}-${type}`;
+          if (usedBasicQuestions.has(key)) return false;
+          usedBasicQuestions.add(key);
+        }
+        questions.push(makeQuestion(item, type, index));
+        return true;
+      }
+
+      if (day === 10) {
+        shuffleArray(vocab).slice(0, Math.ceil(vocab.length * 0.8)).forEach((item, index) => {
+          addQuestion(item, dayPlans[10].types[index % dayPlans[10].types.length], index);
+        });
+      }
+
+      let index = 0;
+      let attempts = 0;
+      while (questions.length < targetCount && attempts < 500) {
+        const item = pool[index % pool.length];
+        const type = plan.types[index % plan.types.length];
+        addQuestion(item, type, index);
+        index++;
+        attempts++;
+      }
+      return shuffleArray(questions).slice(0, targetCount);
+    }
+
+    function reviveWrongQuestion(saved) {
+      const item = vocab.find((entry) => entry.word === saved.word) || vocab[0];
+      return makeQuestion(item, saved.type || saved.questionType || "Meaning");
+    }
+
+    function startQuiz(day, mode = "day") {
+      const wrong = getWrongQuestions();
+      state = {
+        ...state,
+        mode,
+        day,
+        questions: mode === "wrong" ? shuffleArray(wrong.map(reviveWrongQuestion)) : generateDayQuestions(day),
+        currentIndex: 0,
+        selectedOption: null,
+        selectedBlocks: [],
+        availableBlocks: [],
+        answered: false,
+        correct: 0,
+        wrongItems: [],
+        answers: [],
+        lastReportKey: null
+      };
+
+      if (!state.questions.length) {
+        showScreen("homeScreen");
+        alert("目前还没有错题。");
+        return;
+      }
+
+      $("quizTitle").textContent = mode === "wrong" ? "错题复习" : dayPlans[day].title;
+      showScreen("quizScreen");
+      startTimer();
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const question = state.questions[state.currentIndex];
+      state.selectedOption = null;
+      state.selectedBlocks = [];
+      state.answered = false;
+
+      $("progressText").textContent = `${state.currentIndex + 1}/${state.questions.length}`;
+      $("progressBar").style.width = `${((state.currentIndex + 1) / state.questions.length) * 100}%`;
+      $("typeChip").textContent = typeLabels[question.type];
+      $("questionText").textContent = question.prompt;
+      $("feedbackBox").className = "feedback";
+      $("feedbackBox").textContent = "";
+      $("submitBtn").style.display = "block";
+      $("nextBtn").style.display = "none";
+
+      if (question.type === "Build") {
+        $("optionsBox").style.display = "none";
+        $("buildBox").style.display = "grid";
+        state.availableBlocks = shuffleBlocks(question.build.correctBlocks);
+        renderBlocks();
+      } else {
+        $("optionsBox").style.display = "grid";
+        $("buildBox").style.display = "none";
+        renderOptions(shuffleArray(question.options), question.answer);
+      }
+    }
+
+    function renderOptions(options, answer) {
+      $("optionsBox").innerHTML = "";
+      options.forEach((option, index) => {
+        const button = document.createElement("button");
+        button.className = "btn option";
+        button.innerHTML = `<span class="pill">${String.fromCharCode(65 + index)}</span><span>${option}</span>`;
+        button.addEventListener("click", () => {
+          if (state.answered) return;
+          state.selectedOption = option;
+          document.querySelectorAll(".btn.option").forEach((btn) => btn.classList.remove("selected"));
+          button.classList.add("selected");
+        });
+        button.dataset.option = option;
+        button.dataset.answer = answer;
+        $("optionsBox").appendChild(button);
+      });
+    }
+
+    function renderBlocks() {
+      $("selectedBlocks").innerHTML = "";
+      $("availableBlocks").innerHTML = "";
+
+      state.selectedBlocks.forEach((block, index) => {
+        const btn = document.createElement("button");
+        btn.className = "word-block";
+        btn.textContent = block;
+        btn.addEventListener("click", () => {
+          if (state.answered) return;
+          state.selectedBlocks.splice(index, 1);
+          state.availableBlocks.push(block);
+          renderBlocks();
+        });
+        $("selectedBlocks").appendChild(btn);
+      });
+
+      state.availableBlocks.forEach((block, index) => {
+        const btn = document.createElement("button");
+        btn.className = "word-block";
+        btn.textContent = block;
+        btn.addEventListener("click", () => {
+          if (state.answered) return;
+          state.availableBlocks.splice(index, 1);
+          state.selectedBlocks.push(block);
+          renderBlocks();
+        });
+        $("availableBlocks").appendChild(btn);
+      });
+    }
+
+    function submitAnswer() {
+      const question = state.questions[state.currentIndex];
+      if (state.answered) return;
+
+      let isCorrect = false;
+      let chosenText = "";
+      if (question.type === "Build") {
+        chosenText = state.selectedBlocks.join(" ");
+        isCorrect = chosenText === question.build.correctBlocks.join(" ") || chosenText === question.build.answer;
+      } else {
+        if (!state.selectedOption) {
+          alert("请选择一个答案。");
+          return;
+        }
+        chosenText = state.selectedOption;
+        isCorrect = state.selectedOption === question.answer;
+      }
+
+      state.answered = true;
+      if (isCorrect) state.correct++;
+      else state.wrongItems.push(question);
+
+      state.answers.push({
+        type: question.type,
+        category: question.category,
+        word: question.word,
+        meaning: question.meaning,
+        correct: isCorrect
+      });
+
+      updateWrongBook(question, isCorrect);
+      renderFeedback(question, isCorrect, chosenText);
+    }
+
+    function updateWrongBook(question, isCorrect) {
+      const wrong = getWrongQuestions();
+      const key = `${question.word}-${question.type}`;
+      const existingIndex = wrong.findIndex((item) => `${item.word}-${item.type}` === key);
+      if (!isCorrect) {
+        const saved = {
+          word: question.word,
+          meaning: question.meaning,
+          category: question.category,
+          type: question.type,
+          questionType: question.type,
+          correctStreak: 0
+        };
+        if (existingIndex >= 0) wrong[existingIndex] = { ...wrong[existingIndex], ...saved };
+        else wrong.push(saved);
+      } else if (existingIndex >= 0) {
+        wrong[existingIndex].correctStreak = (wrong[existingIndex].correctStreak || 0) + 1;
+        if (wrong[existingIndex].correctStreak >= 2) wrong.splice(existingIndex, 1);
+      }
+      saveWrongQuestions(wrong);
+    }
+
+    function renderFeedback(question, isCorrect, chosenText) {
+      if (question.type !== "Build") {
+        document.querySelectorAll(".btn.option").forEach((btn) => {
+          if (btn.dataset.option === question.answer) btn.classList.add("correct");
+          if (btn.dataset.option === chosenText && !isCorrect) btn.classList.add("wrong");
+        });
+      }
+
+      const box = $("feedbackBox");
+      box.className = `feedback show ${isCorrect ? "good" : "bad"}`;
+      box.innerHTML = `<strong>${isCorrect ? "Correct" : "Try again next time"}</strong><br>${question.explanation}`;
+      $("submitBtn").style.display = "none";
+      $("nextBtn").style.display = "block";
+    }
+
+    function nextQuestion() {
+      if (state.currentIndex < state.questions.length - 1) {
+        state.currentIndex++;
+        renderQuestion();
+      } else {
+        finishQuiz();
+      }
+    }
+
+    function finishQuiz() {
+      const timeSpent = stopTimer();
+      const total = state.questions.length;
+      const wrong = total - state.correct;
+      const accuracy = Math.round((state.correct / total) * 100);
+
+      $("resultTitle").textContent = state.mode === "wrong" ? "Review Result" : `${dayPlans[state.day].title} Result`;
+      $("resultAccuracy").textContent = `${accuracy}%`;
+      $("resultCorrect").textContent = `${state.correct}/${total}`;
+      $("resultWrong").textContent = wrong;
+      $("resultTime").textContent = timeSpent;
+
+      if (state.mode === "day" || state.mode === "test") {
+        state.lastReportKey = saveDayReport(timeSpent);
+        $("showReportBtn").style.display = "block";
+      } else {
+        $("showReportBtn").style.display = "none";
+      }
+
+      showScreen("resultScreen");
+    }
+
+    function percent(correct, total) {
+      return total ? Math.round((correct / total) * 100) : 100;
+    }
+
+    function buildAccuracyMap(items, keyName, keys) {
+      const map = {};
+      keys.forEach((key) => {
+        const subset = items.filter((item) => item[keyName] === key);
+        map[key] = percent(subset.filter((item) => item.correct).length, subset.length);
+      });
+      return map;
+    }
+
+    function findLowest(map) {
+      return Object.entries(map).sort((a, b) => a[1] - b[1])[0]?.[0] || "";
+    }
+
+    function suggestionFor(mainWeakness) {
+      const suggestions = {
+        Topic: "你今天的主要弱项是话题分类。建议先复习每个单词属于哪个写作主题，再进入句子练习。",
+        Meaning: "你今天的主要弱项是中英匹配。建议先把关键词和中文含义快速配对复习，再练搭配。",
+        Collocation: "你今天的主要弱项是搭配题。建议明天重点复习常见动词搭配，例如 ease traffic congestion, promote cultural diversity, reduce pollution。",
+        Sentence: "你今天的主要弱项是句子选择。建议多比较正式表达和口语化表达，优先积累 cause, lead to, play an important role in 这类结构。",
+        Build: "你今天的主要弱项是句子搭建。建议重点练习 X can lead to Y / It is essential to... / X plays an important role in Y 这类写作句型。"
+      };
+      return suggestions[mainWeakness] || "今天表现比较均衡。建议明天继续按计划复习，并把错题中的搭配放进句子里使用。";
+    }
+
+    function saveDayReport(timeSpent) {
+      const total = state.questions.length;
+      const correct = state.correct;
+      const wrong = total - correct;
+      const accuracy = percent(correct, total);
+      const weaknessByType = buildAccuracyMap(state.answers, "type", Object.keys(typeLabels));
+      const weaknessByCategory = buildAccuracyMap(state.answers, "category", categories);
+      const mainWeakness = findLowest(weaknessByType);
+      const mainWeakTopic = findLowest(weaknessByCategory);
+      const key = `day${state.day}`;
+      const report = {
+        date: new Date().toISOString().slice(0, 10),
+        total,
+        correct,
+        wrong,
+        accuracy,
+        timeSpent,
+        weaknessByType,
+        weaknessByCategory,
+        wrongWords: state.wrongItems.map((item) => ({
+          word: item.word,
+          meaning: item.meaning,
+          category: item.category,
+          questionType: item.type
+        })),
+        mainWeakness,
+        mainWeakTopic,
+        suggestion: suggestionFor(mainWeakness)
+      };
+      const reports = getDailyReports();
+      reports[key] = report;
+      saveDailyReports(reports);
+      return key;
+    }
+
+    function renderReport(key) {
+      const reports = getDailyReports();
+      const report = reports[key];
+      if (!report) {
+        $("reportContent").innerHTML = `<div class="panel empty">还没有这个 Day 的报告。</div>`;
+        showScreen("reportScreen");
+        return;
+      }
+
+      const weakTypes = Object.entries(report.weaknessByType).filter(([, value]) => value < 70);
+      const weakTopics = Object.entries(report.weaknessByCategory).filter(([, value]) => value < 70);
+      const dayName = key.replace("day", "Day ");
+      $("reportHeader").textContent = `${dayName} Report`;
+      $("reportContent").innerHTML = `
+        <div class="panel">
+          <h2>${dayName} Report</h2>
+          <div class="stats-grid" style="margin-top:14px;">
+            <div class="stat"><span>Accuracy</span><strong>${report.accuracy}%</strong></div>
+            <div class="stat"><span>Questions</span><strong>${report.total}</strong></div>
+            <div class="stat"><span>Correct</span><strong>${report.correct}</strong></div>
+            <div class="stat"><span>Time</span><strong>${report.timeSpent}</strong></div>
+          </div>
+          <div class="tag-row">
+            <span class="tag main">Main Weakness: ${report.mainWeakness}</span>
+            <span class="tag main">Main Weak Topic: ${report.mainWeakTopic}</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Weak Areas</h3>
+          ${renderWeakList(weakTypes, report.mainWeakness, "Weak Area")}
+        </div>
+        <div class="panel">
+          <h3>Weak Topics</h3>
+          ${renderWeakList(weakTopics, report.mainWeakTopic, "Weak Topic")}
+        </div>
+        <div class="panel">
+          <h3>Suggestion</h3>
+          <p class="muted" style="margin-top:8px;">${report.suggestion}</p>
+        </div>
+        <div class="panel">
+          <h3>Wrong Words Today</h3>
+          ${renderWrongWords(report.wrongWords)}
+        </div>
+        <div class="actions">
+          <button class="btn accent" onclick="startQuiz(null, 'wrong')">Review Wrong Questions</button>
+          <button class="btn primary" onclick="showScreen('homeScreen')">Back to Home</button>
+        </div>
+      `;
+      showScreen("reportScreen");
+    }
+
+    function renderWeakList(entries, main, label) {
+      if (!entries.length) return `<p class="muted" style="margin-top:8px;">No weak area below 70% today.</p>`;
+      return `<ul class="list">${entries.map(([name, value]) => `
+        <li>
+          <strong>${name}: ${value}%</strong>
+          <div class="tag-row">
+            <span class="tag weak">${label}</span>
+            ${name === main ? `<span class="tag main">Main</span>` : ""}
+          </div>
+        </li>`).join("")}</ul>`;
+    }
+
+    function renderWrongWords(words) {
+      if (!words.length) return `<p class="muted" style="margin-top:8px;">今天没有错题。</p>`;
+      return `<ul class="list">${words.map((item) => `
+        <li>${item.word}｜${item.meaning}｜${item.category}<div class="tag-row"><span class="tag">${item.questionType}</span></div></li>
+      `).join("")}</ul>`;
+    }
+
+    function renderReportsList() {
+      const reports = getDailyReports();
+      $("reportsList").innerHTML = "";
+      for (let day = 1; day <= 10; day++) {
+        const key = `day${day}`;
+        const report = reports[key];
+        const card = document.createElement("button");
+        card.className = "btn option";
+        card.style.display = "block";
+        card.style.textAlign = "left";
+        if (report) {
+          card.innerHTML = `
+            <strong>Day ${day}</strong>
+            <p class="muted">${report.date} · Accuracy ${report.accuracy}% · Wrong ${report.wrong}</p>
+            <div class="tag-row">
+              <span class="tag main">${report.mainWeakness}</span>
+              <span class="tag main">${report.mainWeakTopic}</span>
+            </div>
+          `;
+          card.addEventListener("click", () => renderReport(key));
+        } else {
+          card.innerHTML = `<strong>Day ${day}</strong><p class="muted">No report yet</p>`;
+        }
+        $("reportsList").appendChild(card);
+      }
+      showScreen("reportsListScreen");
+    }
+
+    function initHome() {
+      $("dayButtons").innerHTML = "";
+      for (let day = 1; day <= 10; day++) {
+        const btn = document.createElement("button");
+        btn.className = day === 10 ? "btn accent" : "btn secondary";
+        btn.textContent = `Day ${day}`;
+        btn.addEventListener("click", () => startQuiz(day, day === 10 ? "test" : "day"));
+        $("dayButtons").appendChild(btn);
+      }
+    }
+
+    $("submitBtn").addEventListener("click", submitAnswer);
+    $("nextBtn").addEventListener("click", nextQuestion);
+    $("exitQuizBtn").addEventListener("click", () => {
+      stopTimer();
+      showScreen("homeScreen");
+    });
+    $("wrongReviewBtn").addEventListener("click", () => startQuiz(null, "wrong"));
+    $("totalTestBtn").addEventListener("click", () => startQuiz(10, "test"));
+    $("reportsBtn").addEventListener("click", renderReportsList);
+    $("connectCloudBtn").addEventListener("click", connectCloudSync);
+    $("userIdInput").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") connectCloudSync();
+    });
+    $("reviewWrongFromResultBtn").addEventListener("click", () => startQuiz(null, "wrong"));
+    $("showReportBtn").addEventListener("click", () => renderReport(state.lastReportKey));
+    $("homeFromResultBtn").addEventListener("click", () => showScreen("homeScreen"));
+    $("reportBackBtn").addEventListener("click", () => {
+      if (document.querySelector("#reportsListScreen.active")) renderReportsList();
+      else showScreen("homeScreen");
+    });
+    $("reportsBackBtn").addEventListener("click", () => showScreen("homeScreen"));
+
+    initHome();
+    initCloudSync();
+  </script>
+</body>
+</html>
