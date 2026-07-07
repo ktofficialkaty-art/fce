@@ -383,34 +383,6 @@
       line-height: 1.5;
     }
 
-    .field {
-      display: grid;
-      gap: 8px;
-    }
-
-    .field label {
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 800;
-    }
-
-    .input-row {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px;
-    }
-
-    .text-input {
-      min-width: 0;
-      min-height: 48px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: #fbfbf8;
-      color: var(--ink);
-      padding: 11px 12px;
-      font-weight: 700;
-    }
-
     .status-line {
       display: flex;
       align-items: center;
@@ -456,16 +428,8 @@
         <div id="dayButtons" class="grid" style="margin-top: 14px;"></div>
       </div>
       <div class="panel">
-        <h2>Cloud Sync</h2>
-        <p class="muted" style="margin-top: 6px;">输入同一个 User ID，可以在新设备或新浏览器读取之前的练习记录。</p>
-        <div class="field" style="margin-top: 14px;">
-          <label for="userIdInput">User ID</label>
-          <div class="input-row">
-            <input id="userIdInput" class="text-input" type="text" autocomplete="username" placeholder="例如 katy-student-01" />
-            <button class="btn primary" id="connectCloudBtn" style="width:auto;">连接</button>
-          </div>
-          <div class="status-line"><span id="cloudDot" class="dot warn"></span><span id="cloudStatus">Firebase 未配置，当前使用本地保存。</span></div>
-        </div>
+        <h2>Study Record</h2>
+        <p class="muted" style="margin-top: 6px;">历史报告只保存在当前手机浏览器。每次完成 Day 后，请截图 Day Report，或复制报告文本提交。</p>
       </div>
       <div class="actions">
         <button class="btn secondary" id="wrongReviewBtn">错题复习</button>
@@ -538,18 +502,7 @@
     </section>
   </main>
 
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
   <script>
-    const firebaseConfig = {
-      apiKey: "AIzaSyCGhjzq8moQUbZe7Oq2xcg6gy-HibNTuqs",
-      authDomain: "vocabfce.firebaseapp.com",
-      projectId: "vocabfce",
-      storageBucket: "vocabfce.firebasestorage.app",
-      messagingSenderId: "350181412888",
-      appId: "1:350181412888:web:39ce9f7ad9d904d85b736d"
-    };
-
     const vocab = [
       {
         word: "urbanization",
@@ -1052,32 +1005,10 @@
     };
 
     const $ = (id) => document.getElementById(id);
-    const cloudState = {
-      db: null,
-      userId: localStorage.getItem("vocabBuilderUserId") || "",
-      ready: false,
-      syncing: false,
-      suppressUpload: false
-    };
+    const legacyUserId = localStorage.getItem("vocabBuilderUserId") || "";
 
-    function hasFirebaseConfig() {
-      return firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("PASTE_YOUR");
-    }
-
-    function setCloudStatus(message, tone = "warn") {
-      const dot = $("cloudDot");
-      const status = $("cloudStatus");
-      if (!dot || !status) return;
-      dot.className = `dot ${tone}`;
-      status.textContent = message;
-    }
-
-    function sanitizeUserId(value) {
-      return value.trim().replace(/[^\w\-@.]/g, "-").slice(0, 80);
-    }
-
-    function currentUserKey(baseKey) {
-      return cloudState.userId ? `${baseKey}:${cloudState.userId}` : baseKey;
+    function localKeyCandidates(baseKey) {
+      return [baseKey, legacyUserId ? `${baseKey}:${legacyUserId}` : ""].filter(Boolean);
     }
 
     function readJson(key, fallback) {
@@ -1090,80 +1021,6 @@
 
     function writeJson(key, value) {
       localStorage.setItem(key, JSON.stringify(value));
-    }
-
-    function getCloudPayload() {
-      return {
-        dailyReports: getDailyReports(),
-        wrongQuestions: getWrongQuestions(),
-        updatedAt: new Date().toISOString()
-      };
-    }
-
-    function applyCloudData(remoteData) {
-      cloudState.suppressUpload = true;
-      writeJson(currentUserKey("dailyReports"), remoteData?.dailyReports || {});
-      writeJson(currentUserKey("wrongQuestions"), remoteData?.wrongQuestions || []);
-      cloudState.suppressUpload = false;
-    }
-
-    async function uploadCloudData() {
-      if (!cloudState.ready || !cloudState.userId || cloudState.suppressUpload) return;
-      try {
-        await cloudState.db.collection("vocabBuilderUsers").doc(cloudState.userId).set(getCloudPayload(), { merge: true });
-        setCloudStatus(`已同步到云端：${cloudState.userId}`, "on");
-      } catch (error) {
-        console.error("Firebase upload failed:", error);
-        setCloudStatus("云端保存失败，请检查 Firebase 设置或网络。", "off");
-      }
-    }
-
-    async function connectCloudSync() {
-      const inputId = sanitizeUserId($("userIdInput").value);
-      if (!inputId) {
-        setCloudStatus("请先输入 User ID。", "warn");
-        return;
-      }
-      localStorage.setItem("vocabBuilderUserId", inputId);
-      cloudState.userId = inputId;
-      cloudState.ready = false;
-
-      if (!hasFirebaseConfig()) {
-        setCloudStatus("Firebase 未配置，已保存 User ID，当前仍使用本地记录。", "warn");
-        return;
-      }
-      if (!window.firebase?.firestore) {
-        setCloudStatus("Firebase SDK 未加载成功，请检查网络。", "off");
-        return;
-      }
-
-      try {
-        setCloudStatus("正在连接 Firebase...", "warn");
-        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-        cloudState.db = firebase.firestore();
-        cloudState.ready = true;
-        const doc = await cloudState.db.collection("vocabBuilderUsers").doc(cloudState.userId).get();
-        applyCloudData(doc.exists ? doc.data() : null);
-        if (doc.exists) {
-          setCloudStatus(`已读取云端记录：${cloudState.userId}`, "on");
-        } else {
-          await uploadCloudData();
-          setCloudStatus(`新 User ID 已创建：${cloudState.userId}`, "on");
-        }
-      } catch (error) {
-        console.error("Firebase connection failed:", error);
-        setCloudStatus("Firebase 连接失败，请检查配置和 Firestore 规则。", "off");
-      }
-    }
-
-    function initCloudSync() {
-      $("userIdInput").value = cloudState.userId;
-      if (!hasFirebaseConfig()) {
-        setCloudStatus("Firebase 未配置，当前使用本地保存。", "warn");
-        return;
-      }
-      setCloudStatus(cloudState.userId ? "可连接云端记录。" : "请输入 User ID 后连接云端。", "warn");
-      if (cloudState.userId) connectCloudSync();
     }
 
     function shuffleArray(array) {
@@ -1198,21 +1055,21 @@
     }
 
     function getWrongQuestions() {
-      return readJson(currentUserKey("wrongQuestions"), []);
+      const key = localKeyCandidates("wrongQuestions").find((candidate) => localStorage.getItem(candidate));
+      return readJson(key || "wrongQuestions", []);
     }
 
     function saveWrongQuestions(items) {
-      writeJson(currentUserKey("wrongQuestions"), items);
-      uploadCloudData();
+      writeJson("wrongQuestions", items);
     }
 
     function getDailyReports() {
-      return readJson(currentUserKey("dailyReports"), {});
+      const key = localKeyCandidates("dailyReports").find((candidate) => localStorage.getItem(candidate));
+      return readJson(key || "dailyReports", {});
     }
 
     function saveDailyReports(reports) {
-      writeJson(currentUserKey("dailyReports"), reports);
-      uploadCloudData();
+      writeJson("dailyReports", reports);
     }
 
     function formatTime(ms) {
@@ -1707,12 +1564,62 @@
           <h3>Wrong Words Today</h3>
           ${renderWrongWords(report.wrongWords)}
         </div>
+        <div class="panel">
+          <h3>Submit Report</h3>
+          <p class="muted" style="margin-top:8px;">请截屏提交本页，或点击下方按钮复制报告文本后发送给老师。</p>
+        </div>
         <div class="actions">
+          <button class="btn primary" onclick="copyReportText('${key}')">复制报告文本</button>
           <button class="btn accent" onclick="startQuiz(null, 'wrong')">Review Wrong Questions</button>
           <button class="btn primary" onclick="showScreen('homeScreen')">Back to Home</button>
         </div>
       `;
       showScreen("reportScreen");
+    }
+
+    function formatReportText(key) {
+      const report = getDailyReports()[key];
+      if (!report) return "";
+      const dayName = key.replace("day", "Day ");
+      const weakAreas = Object.entries(report.weaknessByType)
+        .filter(([, value]) => value < 70)
+        .map(([name, value]) => `${name}: ${value}%`)
+        .join("; ") || "None";
+      const weakTopics = Object.entries(report.weaknessByCategory)
+        .filter(([, value]) => value < 70)
+        .map(([name, value]) => `${name}: ${value}%`)
+        .join("; ") || "None";
+      const wrongWords = report.wrongWords.length
+        ? report.wrongWords.map((item) => `${item.word}｜${item.meaning}｜${item.category}｜${item.questionType}`).join("\n")
+        : "None";
+
+      return [
+        `${dayName} Report`,
+        `Date: ${report.date}`,
+        `Total: ${report.total}`,
+        `Correct: ${report.correct}`,
+        `Wrong: ${report.wrong}`,
+        `Accuracy: ${report.accuracy}%`,
+        `Time: ${report.timeSpent}`,
+        `Main Weakness: ${report.mainWeakness}`,
+        `Main Weak Topic: ${report.mainWeakTopic}`,
+        `Weak Areas: ${weakAreas}`,
+        `Weak Topics: ${weakTopics}`,
+        `Suggestion: ${report.suggestion}`,
+        "Wrong Words Today:",
+        wrongWords
+      ].join("\n");
+    }
+
+    async function copyReportText(key) {
+      const text = formatReportText(key);
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        alert("报告文本已复制，可以直接粘贴发送。");
+      } catch {
+        window.prompt("复制下面的报告文本：", text);
+      }
     }
 
     function renderWeakList(entries, main, label) {
@@ -1755,7 +1662,7 @@
           `;
           card.addEventListener("click", () => renderReport(key));
         } else {
-          card.innerHTML = `<strong>Day ${day}</strong><p class="muted">No report yet</p>`;
+          card.innerHTML = `<strong>Day ${day}</strong><p class="muted">No local report yet</p>`;
         }
         $("reportsList").appendChild(card);
       }
@@ -1782,10 +1689,6 @@
     $("wrongReviewBtn").addEventListener("click", () => startQuiz(null, "wrong"));
     $("totalTestBtn").addEventListener("click", () => startQuiz(10, "test"));
     $("reportsBtn").addEventListener("click", renderReportsList);
-    $("connectCloudBtn").addEventListener("click", connectCloudSync);
-    $("userIdInput").addEventListener("keydown", (event) => {
-      if (event.key === "Enter") connectCloudSync();
-    });
     $("reviewWrongFromResultBtn").addEventListener("click", () => startQuiz(null, "wrong"));
     $("showReportBtn").addEventListener("click", () => renderReport(state.lastReportKey));
     $("homeFromResultBtn").addEventListener("click", () => showScreen("homeScreen"));
@@ -1796,7 +1699,6 @@
     $("reportsBackBtn").addEventListener("click", () => showScreen("homeScreen"));
 
     initHome();
-    initCloudSync();
   </script>
 </body>
 </html>

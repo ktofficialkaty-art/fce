@@ -1,6 +1,8 @@
 # Writing Vocabulary Builder
 
-FCE / IELTS 写作话题词汇训练网页。单文件静态网页，练习记录通过 Firebase Firestore 同步。
+FCE / IELTS 写作话题词汇训练网页。单文件静态网页，适合手机端使用。
+
+练习记录保存在当前手机浏览器本地。每个 Day 完成后，学生可以截屏 Day Report，或点击“复制报告文本”发送给老师。
 
 ## 文件
 
@@ -19,55 +21,15 @@ FCE / IELTS 写作话题词汇训练网页。单文件静态网页，练习记�
    - Folder: `/root`
 6. 保存后等待 GitHub 生成网址。
 
-## Firebase Firestore 规则
+## 学生提交方式
 
-单人使用、无邮箱登录版本可以使用：
+1. 学生用手机打开 GitHub Pages 网页。
+2. 完成当天 Day 练习。
+3. 到 Day Report 页面后，截屏提交。
+4. 也可以点击“复制报告文本”，把文本粘贴到微信、钉钉或作业平台。
 
-```js
-rules_version = '2';
+## 注意
 
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /vocabBuilderUsers/{userId} {
-      allow read, write: if
-        userId.matches('^[A-Za-z0-9_@.-]{3,80}$')
-        && request.resource.data.keys().hasOnly([
-          'dailyReports',
-          'wrongQuestions',
-          'updatedAt'
-        ])
-        && request.resource.data.wrongQuestions is list
-        && request.resource.data.dailyReports is map
-        && request.resource.data.updatedAt is string;
-    }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-}
-```
-
-如果 Firebase 规则编辑器提示类型检查不通过，可以先用更宽一点的版本：
-
-```js
-rules_version = '2';
-
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /vocabBuilderUsers/{userId} {
-      allow read, write: if
-        userId.matches('^[A-Za-z0-9_@.-]{3,80}$')
-        && request.resource.data.keys().hasOnly([
-          'dailyReports',
-          'wrongQuestions',
-          'updatedAt'
-        ]);
-    }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-}
-```
+- 历史报告只保存在当前手机浏览器。
+- 换手机、换浏览器、清缓存或使用无痕模式，历史报告可能消失。
+- 因此正式提交请以截图或复制文本为准。
