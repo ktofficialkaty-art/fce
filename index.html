@@ -1076,6 +1076,22 @@
       return value.trim().replace(/[^\w\-@.]/g, "-").slice(0, 80);
     }
 
+    function currentUserKey(baseKey) {
+      return cloudState.userId ? `${baseKey}:${cloudState.userId}` : baseKey;
+    }
+
+    function readJson(key, fallback) {
+      try {
+        return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
+      } catch {
+        return fallback;
+      }
+    }
+
+    function writeJson(key, value) {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+
     function getCloudPayload() {
       return {
         dailyReports: getDailyReports(),
@@ -1084,31 +1100,10 @@
       };
     }
 
-    function mergeWrongQuestions(localItems, remoteItems) {
-      const merged = new Map();
-      [...(remoteItems || []), ...(localItems || [])].forEach((item) => {
-        if (!item || !item.word) return;
-        const key = `${item.word}-${item.type || item.questionType || "Meaning"}`;
-        const previous = merged.get(key);
-        merged.set(key, {
-          ...previous,
-          ...item,
-          correctStreak: Math.max(previous?.correctStreak || 0, item.correctStreak || 0)
-        });
-      });
-      return [...merged.values()];
-    }
-
-    function mergeCloudData(remoteData) {
-      if (!remoteData) return;
+    function applyCloudData(remoteData) {
       cloudState.suppressUpload = true;
-      const mergedReports = {
-        ...getDailyReports(),
-        ...(remoteData.dailyReports || {})
-      };
-      const mergedWrong = mergeWrongQuestions(getWrongQuestions(), remoteData.wrongQuestions || []);
-      localStorage.setItem("dailyReports", JSON.stringify(mergedReports));
-      localStorage.setItem("wrongQuestions", JSON.stringify(mergedWrong));
+      writeJson(currentUserKey("dailyReports"), remoteData?.dailyReports || {});
+      writeJson(currentUserKey("wrongQuestions"), remoteData?.wrongQuestions || []);
       cloudState.suppressUpload = false;
     }
 
@@ -1131,6 +1126,7 @@
       }
       localStorage.setItem("vocabBuilderUserId", inputId);
       cloudState.userId = inputId;
+      cloudState.ready = false;
 
       if (!hasFirebaseConfig()) {
         setCloudStatus("Firebase 未配置，已保存 User ID，当前仍使用本地记录。", "warn");
@@ -1147,8 +1143,13 @@
         cloudState.db = firebase.firestore();
         cloudState.ready = true;
         const doc = await cloudState.db.collection("vocabBuilderUsers").doc(cloudState.userId).get();
-        if (doc.exists) mergeCloudData(doc.data());
-        await uploadCloudData();
+        applyCloudData(doc.exists ? doc.data() : null);
+        if (doc.exists) {
+          setCloudStatus(`已读取云端记录：${cloudState.userId}`, "on");
+        } else {
+          await uploadCloudData();
+          setCloudStatus(`新 User ID 已创建：${cloudState.userId}`, "on");
+        }
       } catch (error) {
         console.error("Firebase connection failed:", error);
         setCloudStatus("Firebase 连接失败，请检查配置和 Firestore 规则。", "off");
@@ -1197,20 +1198,20 @@
     }
 
     function getWrongQuestions() {
-      return JSON.parse(localStorage.getItem("wrongQuestions") || "[]");
+      return readJson(currentUserKey("wrongQuestions"), []);
     }
 
     function saveWrongQuestions(items) {
-      localStorage.setItem("wrongQuestions", JSON.stringify(items));
+      writeJson(currentUserKey("wrongQuestions"), items);
       uploadCloudData();
     }
 
     function getDailyReports() {
-      return JSON.parse(localStorage.getItem("dailyReports") || "{}");
+      return readJson(currentUserKey("dailyReports"), {});
     }
 
     function saveDailyReports(reports) {
-      localStorage.setItem("dailyReports", JSON.stringify(reports));
+      writeJson(currentUserKey("dailyReports"), reports);
       uploadCloudData();
     }
 
